@@ -17,6 +17,7 @@ import { Chip } from "@heroui/chip";
 import Barcode from "react-barcode";
 import { Person, RipleyCampaign, Cupone } from "@/types";
 import { title } from "@/components/primitives";
+import { ENVIRONMENT } from "@/environment/environment";
 
 export default function Home() {
   const [filters, setFilters] = useState({
@@ -57,7 +58,7 @@ export default function Home() {
         return; 
       }
 
-      const response = await fetch(`http://localhost:3100/api/padron/search?${queryString}`);
+      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/search?${queryString}`);
       if (!response.ok) throw new Error(`Error ${response.status}`);
       const data = await response.json();
       setResults(Array.isArray(data) ? data : data ? [data] : []);
@@ -72,7 +73,7 @@ export default function Home() {
   const handleGetPhoto = async (dni: string) => {
     setPhotoLoading(prev => ({ ...prev, [dni]: true }));
     try {
-      const response = await fetch(`http://localhost:3100/api/padron/photo-cached/${dni}`);
+      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/photo-cached/${dni}`);
       if (!response.ok) throw new Error("Error");
       const data = await response.json();
       const photoBase64 = data.foto || data.image || (typeof data === 'string' ? data : null);
@@ -92,7 +93,7 @@ export default function Home() {
     setRipleyData(null);
     onOpen(); // Open modal immediately to show loading state
     try {
-      const response = await fetch(`http://localhost:3100/api/external-campaigns?dni=${person.dni}`);
+      const response = await fetch(`${ENVIRONMENT.BACK}/api/external-campaigns?dni=${person.dni}`);
       if (!response.ok) throw new Error("Error fetching Ripley data");
       const data = await response.json();
       setRipleyData(data);
@@ -104,7 +105,7 @@ export default function Home() {
   };
 
   const handlePdf = (person: Person) => {
-    setPdfUrl(`http://localhost:3100/api/coupons-pdf?dni=${person.dni}`);
+    setPdfUrl(`${ENVIRONMENT.BACK}/api/coupons-pdf?dni=${person.dni}`);
     onPdfOpen();
   };
 
