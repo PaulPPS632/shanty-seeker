@@ -1,6 +1,10 @@
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+
 import BeamsBackground from "@/components/beams-background";
 import AuthForm from "@/components/auth-form";
 import GoogleOneTap from "@/components/google-one-tap";
+import { createClient } from "@/utils/supabase/server";
 
 const features = [
   "Busca por nombre y apellido por separado",
@@ -10,7 +14,15 @@ const features = [
 
 const upcoming = ["Entrega de números de teléfono", "Almacena tus últimas búsquedas"];
 
-export default function Home() {
+export default async function Home() {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user) redirect("/panel");
+
   return (
     <div className="relative -mx-6 -mt-16 min-h-screen overflow-hidden">
       <GoogleOneTap />
