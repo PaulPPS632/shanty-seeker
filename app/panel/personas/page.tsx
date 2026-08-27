@@ -253,9 +253,9 @@ export default function PersonasPage() {
   };
 
   return (
-    <section className="min-h-screen px-8 py-8">
+    <section className="min-h-screen px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
-        <div className="flex items-start justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-[11px] font-semibold tracking-widest text-default-500">MÓDULO</p>
             <h1 className="text-3xl font-bold">Personas</h1>
@@ -265,13 +265,13 @@ export default function PersonasPage() {
           )}
         </div>
 
-        <div className="rounded-lg border border-divider p-5">
+        <div className="rounded-lg border border-divider p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]" onKeyDown={handleKeyDown}>
             <Input label="DNI" placeholder="61782030" value={filters.dni} onValueChange={(val) => setFilters((prev) => ({ ...prev, dni: val }))} variant="bordered" />
             <Input label="Nombres" placeholder="Ingrese nombres" value={filters.nombres} onValueChange={(val) => setFilters((prev) => ({ ...prev, nombres: val }))} variant="bordered" />
             <Input label="Apellido paterno" placeholder="Paterno" value={filters.paterno} onValueChange={(val) => setFilters((prev) => ({ ...prev, paterno: val }))} variant="bordered" />
             <Input label="Apellido materno" placeholder="Materno" value={filters.materno} onValueChange={(val) => setFilters((prev) => ({ ...prev, materno: val }))} variant="bordered" />
-            <Button color="primary" isLoading={loading} onPress={handleSearch} className="self-end px-8">
+            <Button color="primary" isLoading={loading} onPress={handleSearch} className="w-full self-end px-8 lg:w-auto">
               Buscar
             </Button>
           </div>
@@ -347,8 +347,8 @@ export default function PersonasPage() {
         {error && <div className="rounded-lg border border-danger-200 bg-danger-50 p-4 text-center text-danger">{error}</div>}
 
         {results.length > 0 && (
-          <div className="flex items-center justify-between text-sm">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-4">
               <span className="font-semibold">{filteredSorted.length} resultados</span>
               <label className="flex cursor-pointer items-center gap-2 text-default-400">
                 <input type="checkbox" className="h-3.5 w-3.5 accent-foreground" checked={allPageSelected} onChange={toggleSelectAllPage} />

@@ -35,7 +35,7 @@ export function PersonCard({
   const ubigeoLine = [dep, prov, dist].filter(Boolean).join(" · ") || person.ubigeo_desc || "—";
 
   return (
-    <div className="rounded-lg border border-divider p-5">
+    <div className="rounded-lg border border-divider p-4 sm:p-5">
       <div className="flex flex-col gap-5 md:flex-row">
         <input
           type="checkbox"
@@ -71,7 +71,7 @@ export function PersonCard({
           </div>
         </div>
 
-        <div className="flex min-w-[140px] flex-row gap-2 border-t border-divider pt-4 md:flex-col md:border-l md:border-t-0 md:pl-4 md:pt-0">
+        <div className="flex flex-col gap-2 border-t border-divider pt-4 md:w-[140px] md:flex-shrink-0 md:border-l md:border-t-0 md:pl-4 md:pt-0">
           <Button as={NextLink} href={`/panel/personas/${person.dni}`} size="sm" className="w-full bg-foreground text-background">
             Ver más
           </Button>

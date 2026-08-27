@@ -121,7 +121,7 @@ export default function PersonaDetallePage() {
   const favorite = isFavorite(person.dni);
 
   return (
-    <section className="min-h-screen px-8 py-8">
+    <section className="min-h-screen px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <NextLink href="/panel/personas" className="flex w-fit items-center gap-1.5 text-sm text-default-400 transition-colors hover:text-foreground">
           <ArrowLeftIcon size={12} />
@@ -152,7 +152,7 @@ export default function PersonaDetallePage() {
               </div>
             </div>
 
-            <div className="flex flex-row gap-2 border-t border-divider pt-4 md:w-40 md:flex-shrink-0 md:flex-col md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            <div className="flex flex-col gap-2 border-t border-divider pt-4 md:w-40 md:flex-shrink-0 md:border-l md:border-t-0 md:pl-4 md:pt-0">
               <Button size="sm" variant="bordered" className="w-full" onPress={handleCopyDni}>
                 Copiar DNI
               </Button>

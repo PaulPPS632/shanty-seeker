@@ -53,3 +53,4 @@ export const PhoneIcon = pixelIcon("phone-ringing-high-solid");
 export const SearchIcon = pixelIcon("search");
 export const ChevronDownIcon = pixelIcon("chevron-down-solid");
 export const ArrowLeftIcon = pixelIcon("arrow-left-solid");
+export const MenuIcon = pixelIcon("bars-solid");
