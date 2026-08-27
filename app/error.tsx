@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import posthog from "posthog-js";
 
 export default function Error({
   error,
@@ -13,6 +14,7 @@ export default function Error({
     // Log the error to an error reporting service
     /* eslint-disable no-console */
     console.error(error);
+    posthog.captureException(error);
   }, [error]);
 
   return (

@@ -8,6 +8,7 @@ import { useIsSSR } from "@react-aria/ssr";
 import clsx from "clsx";
 
 import { SunFilledIcon, MoonFilledIcon } from "@/components/icons";
+import posthog from "posthog-js";
 
 export interface ThemeSwitchProps {
   className?: string;
@@ -22,11 +23,13 @@ export const ThemeSwitch: FC<ThemeSwitchProps> = ({
   const isSSR = useIsSSR();
 
   const onChange = () => {
-    theme === "light" ? setTheme("dark") : setTheme("light");
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    posthog.capture("theme_switched", { new_theme: newTheme });
   };
 
   const {
-    Component,
+    Component: SwitchComponent,
     slots,
     isSelected,
     getBaseProps,
@@ -37,6 +40,10 @@ export const ThemeSwitch: FC<ThemeSwitchProps> = ({
     "aria-label": `Switch to ${theme === "light" || isSSR ? "dark" : "light"} mode`,
     onChange,
   });
+
+  // @heroui/system's `As<any>` type resolves to a children-less union under
+  // @types/react 19; the underlying element (a real DOM tag) does accept children.
+  const Component = SwitchComponent as any;
 
   return (
     <Component

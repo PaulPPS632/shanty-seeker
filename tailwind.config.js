@@ -10,7 +10,7 @@ const config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)"],
+        sans: ["var(--font-geist-pixel-square)"],
         mono: ["var(--font-mono)"],
       },
     },

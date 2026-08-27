@@ -22,6 +22,7 @@ export interface Person {
   madre: string;
   padre: string;
   foto?: string | null;
+  sexo?: string | null;
 }
 
 export interface RipleyCampaign {

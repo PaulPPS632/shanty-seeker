@@ -1,9 +1,7 @@
-import { Fira_Code as FontMono, Inter as FontSans } from "next/font/google";
+import { Fira_Code as FontMono } from "next/font/google";
+import { GeistPixelSquare } from "geist/font/pixel";
 
-export const fontSans = FontSans({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
+export const fontSans = GeistPixelSquare;
 
 export const fontMono = FontMono({
   subsets: ["latin"],
