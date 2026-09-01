@@ -26,7 +26,7 @@ async function generateNonce(): Promise<[string, string]> {
   return [raw, hashed];
 }
 
-export default function GoogleOneTap() {
+export default function GoogleOneTap({ next = "/panel" }: { next?: string }) {
   const started = useRef(false);
   const supabase = createClient();
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -52,7 +52,7 @@ export default function GoogleOneTap() {
           nonce,
         });
 
-        if (!error) window.location.href = "/panel";
+        if (!error) window.location.href = next;
       },
       nonce: hashedNonce,
       use_fedcm_for_prompt: true,

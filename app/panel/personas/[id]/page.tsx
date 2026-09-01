@@ -12,6 +12,7 @@ import { Person } from "@/types";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Field, Chip } from "@/components/person-field";
 import { PersonPhoto } from "@/components/person-photo";
+import { SharePersonButton } from "@/components/share-person-button";
 import { useFavorites } from "@/utils/favorites-context";
 import { useRecentViews } from "@/utils/recent-views-context";
 import { ENVIRONMENT } from "@/environment/environment";
@@ -156,6 +157,7 @@ export default function PersonaDetallePage() {
               <Button size="sm" variant="bordered" className="w-full" onPress={handleCopyDni}>
                 Copiar DNI
               </Button>
+              <SharePersonButton dni={person.dni} nombre={`${person.nombres} ${person.paterno}`} />
               <Button
                 size="sm"
                 variant="bordered"

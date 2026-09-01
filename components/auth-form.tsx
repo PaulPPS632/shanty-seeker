@@ -30,7 +30,7 @@ const GoogleIcon = () => (
   </svg>
 );
 
-export default function AuthForm() {
+export default function AuthForm({ next = "/panel" }: { next?: string }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,7 +49,7 @@ export default function AuthForm() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
           },
         });
 
@@ -71,7 +71,7 @@ export default function AuthForm() {
           description: "Bienvenido de vuelta.",
           color: "success",
         });
-        window.location.href = "/panel";
+        window.location.href = next;
       }
     } catch (err) {
       addToast({
@@ -89,7 +89,7 @@ export default function AuthForm() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/panel`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
 

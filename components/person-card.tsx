@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { Person } from "@/types";
 import { Field, Chip } from "@/components/person-field";
 import { PersonPhoto } from "@/components/person-photo";
+import { SharePersonButton } from "@/components/share-person-button";
 import { formatFecha, computeAge, ubigeoParts } from "@/utils/person";
 
 export interface PersonCardProps {
@@ -78,6 +79,7 @@ export function PersonCard({
           <Button size="sm" variant="bordered" className="w-full" onPress={() => onCopyDni(person.dni)}>
             Copiar DNI
           </Button>
+          <SharePersonButton dni={person.dni} nombre={`${person.nombres} ${person.paterno}`} />
           <Button
             size="sm"
             variant="bordered"

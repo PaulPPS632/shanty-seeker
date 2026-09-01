@@ -5,6 +5,7 @@ import BeamsBackground from "@/components/beams-background";
 import AuthForm from "@/components/auth-form";
 import GoogleOneTap from "@/components/google-one-tap";
 import { createClient } from "@/utils/supabase/server";
+import { sanitizeNext } from "@/utils/safe-redirect";
 
 const features = [
   "Busca por nombre y apellido por separado",
@@ -14,24 +15,40 @@ const features = [
 
 const upcoming = ["Entrega de números de teléfono", "Almacena tus últimas búsquedas"];
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = sanitizeNext((await searchParams).next);
+  const isSharedLink = next !== "/panel";
+
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (user) redirect("/panel");
+  if (user) redirect(next);
 
   return (
     <div className="relative -mx-6 -mt-16 min-h-screen overflow-hidden">
-      <GoogleOneTap />
+      <GoogleOneTap next={next} />
       <div className="pointer-events-none absolute inset-0 -z-10">
         <BeamsBackground beamNumber={14} lightColor="#ffffff" rotation={30} speed={2.5} />
       </div>
 
       <div className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 items-center gap-12 px-6 pt-16 lg:grid-cols-2">
         <div className="flex flex-col gap-6 text-white">
+          {isSharedLink && (
+            <div className="rounded-large border border-white/10 bg-black/30 p-4 backdrop-blur-sm">
+              <p className="text-sm text-white/90">
+                <span className="font-semibold">Te compartieron un perfil.</span>{" "}
+                Inicia sesión o crea tu cuenta para verlo.
+              </p>
+            </div>
+          )}
+
           <h1 className="text-5xl font-bold tracking-tight">Shanty Seeker</h1>
 
           <ul className="flex flex-col gap-2">
@@ -70,7 +87,7 @@ export default async function Home() {
         </div>
 
         <div className="flex justify-center lg:justify-end">
-          <AuthForm />
+          <AuthForm next={next} />
         </div>
       </div>
     </div>
