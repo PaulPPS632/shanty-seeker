@@ -1,140 +1,212 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Input } from "@heroui/input";
 import { Button } from "@heroui/button";
 import { addToast } from "@heroui/toast";
 import clsx from "clsx";
+import posthog from "posthog-js";
 
-import { Person } from "@/types";
+import { BusquedaPersonas, OrdenPersonas, Person, UbigeoItem } from "@/types";
 import { ChevronDownIcon } from "@/components/icons";
 import { useFavorites } from "@/utils/favorites-context";
 import { ENVIRONMENT } from "@/environment/environment";
-import { computeAge, ubigeoParts } from "@/utils/person";
 import { PersonCard } from "@/components/person-card";
-import posthog from "posthog-js";
 
 const relativeTime = (ts: number, now: number) => {
   const diffSec = Math.floor((now - ts) / 1000);
+
   if (diffSec < 45) return "hace instantes";
   const diffMin = Math.floor(diffSec / 60);
+
   if (diffMin < 60) return `hace ${diffMin} min`;
   const diffH = Math.floor(diffMin / 60);
+
   if (diffH < 24) return `hace ${diffH} h`;
+
   return `hace ${Math.floor(diffH / 24)} d`;
 };
 
-const PER_PAGE_OPTIONS = [5, 10, 20, 50];
+const PER_PAGE_OPTIONS = [10, 20, 50, 100];
 
-const SORT_OPTIONS = [
+const SORT_OPTIONS: { value: OrdenPersonas; label: string }[] = [
   { value: "nombre_asc", label: "Nombre A-Z" },
   { value: "nombre_desc", label: "Nombre Z-A" },
   { value: "edad_desc", label: "Edad (mayor a menor)" },
   { value: "edad_asc", label: "Edad (menor a mayor)" },
 ];
 
+// Ordenar por nombre recorre el indice ya ordenado y corta en el LIMIT (~ms).
+// Ordenar por edad obliga a un sort del conjunto filtrado: con un departamento
+// entero midio ~1.8 s. Se avisa en la UI en vez de esconderlo.
+const ORDEN_LENTO: OrdenPersonas[] = ["edad_asc", "edad_desc"];
+
+const VACIO = {
+  dni: "",
+  nombres: "",
+  paterno: "",
+  materno: "",
+  departamento_id: "",
+  provincia_id: "",
+  distrito_id: "",
+  edadMin: "",
+  edadMax: "",
+};
+
 export default function PersonasPage() {
-  const [filters, setFilters] = useState({ dni: "", nombres: "", paterno: "", materno: "" });
-  const [results, setResults] = useState<Person[]>([]);
+  const [filters, setFilters] = useState({ ...VACIO });
+  const [orden, setOrden] = useState<OrdenPersonas>("nombre_asc");
+  const [perPage, setPerPage] = useState(20);
+
+  const [data, setData] = useState<BusquedaPersonas | null>(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [photoLoading, setPhotoLoading] = useState<Record<string, boolean>>({});
   const [lastQueryAt, setLastQueryAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [departamento, setDepartamento] = useState("");
-  const [provincia, setProvincia] = useState("");
-  const [distrito, setDistrito] = useState("");
-  const [edadMin, setEdadMin] = useState("");
-  const [edadMax, setEdadMax] = useState("");
-  const [sexo, setSexo] = useState<"todos" | "M" | "F">("todos");
-  const [sortBy, setSortBy] = useState("nombre_asc");
+  const [departamentos, setDepartamentos] = useState<UbigeoItem[]>([]);
+  const [provincias, setProvincias] = useState<UbigeoItem[]>([]);
+  const [distritos, setDistritos] = useState<UbigeoItem[]>([]);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [perPage, setPerPage] = useState(5);
-  const [page, setPage] = useState(1);
+  const [photoLoading, setPhotoLoading] = useState<Record<string, boolean>>({});
 
   const { isFavorite, toggleFavorite } = useFavorites();
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
+
     return () => clearInterval(id);
   }, []);
 
-  const resetAdvancedFilters = () => {
-    setDepartamento("");
-    setProvincia("");
-    setDistrito("");
-    setEdadMin("");
-    setEdadMax("");
-    setSexo("todos");
-    setSortBy("nombre_asc");
-    setPage(1);
-  };
+  // ---------- catalogos de ubigeo (selects en cascada) ----------
+  useEffect(() => {
+    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/departamentos`)
+      .then((r) => r.json())
+      .then((d) => setDepartamentos(Array.isArray(d) ? d : []))
+      .catch((err) => posthog.captureException(err));
+  }, []);
+
+  useEffect(() => {
+    if (!filters.departamento_id) {
+      setProvincias([]);
+
+      return;
+    }
+    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/provincias?departamento_id=${filters.departamento_id}`)
+      .then((r) => r.json())
+      .then((d) => setProvincias(Array.isArray(d) ? d : []))
+      .catch((err) => posthog.captureException(err));
+  }, [filters.departamento_id]);
+
+  useEffect(() => {
+    if (!filters.provincia_id) {
+      setDistritos([]);
+
+      return;
+    }
+    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/distritos?provincia_id=${filters.provincia_id}`)
+      .then((r) => r.json())
+      .then((d) => setDistritos(Array.isArray(d) ? d : []))
+      .catch((err) => posthog.captureException(err));
+  }, [filters.provincia_id]);
+
+  const setFilter = (campo: keyof typeof VACIO, valor: string) =>
+    setFilters((prev) => ({ ...prev, [campo]: valor }));
 
   const activeAdvancedCount = [
-    departamento,
-    provincia,
-    distrito,
-    edadMin,
-    edadMax,
-    sexo !== "todos" ? sexo : "",
+    filters.departamento_id,
+    filters.provincia_id,
+    filters.distrito_id,
+    filters.edadMin,
+    filters.edadMax,
   ].filter(Boolean).length;
 
-  const handleSearch = async () => {
-    setLoading(true);
-    setError("");
-    setResults([]);
-    setSelected(new Set());
-    resetAdvancedFilters();
-    try {
-      const queryParams = new URLSearchParams();
-      if (filters.dni) queryParams.append("dni", filters.dni);
-      if (filters.nombres) queryParams.append("nombres", filters.nombres);
-      if (filters.paterno) queryParams.append("paterno", filters.paterno);
-      if (filters.materno) queryParams.append("materno", filters.materno);
+  const hayFiltro = Object.values(filters).some(Boolean);
 
-      const queryString = queryParams.toString();
-      if (!queryString) {
-        setLoading(false);
-        return;
-      }
+  // ---------- busqueda ----------
+  // Todo el filtrado, orden y paginado ocurre en el backend; la pagina ya no
+  // recorta resultados en el cliente.
+  const buscar = useCallback(
+    async (pagina: number) => {
+      if (!hayFiltro) return;
 
-      const searchType = filters.dni && (filters.nombres || filters.paterno || filters.materno)
-        ? "mixed"
-        : filters.dni
-        ? "dni_only"
-        : "name_only";
+      setLoading(true);
+      setError("");
+      setSelected(new Set());
+
+      const cuerpo = {
+        dni: filters.dni || undefined,
+        nombres: filters.nombres || undefined,
+        paterno: filters.paterno || undefined,
+        materno: filters.materno || undefined,
+        departamento_id: filters.departamento_id || undefined,
+        provincia_id: filters.provincia_id || undefined,
+        distrito_id: filters.distrito_id || undefined,
+        edadMin: filters.edadMin || undefined,
+        edadMax: filters.edadMax || undefined,
+        orden,
+        limite: perPage,
+        offset: (pagina - 1) * perPage,
+      };
 
       posthog.capture("person_searched", {
-        search_type: searchType,
         has_dni: Boolean(filters.dni),
-        has_nombres: Boolean(filters.nombres),
-        has_paterno: Boolean(filters.paterno),
-        has_materno: Boolean(filters.materno),
+        has_nombre: Boolean(filters.nombres || filters.paterno || filters.materno),
+        has_ubigeo: Boolean(filters.departamento_id || filters.provincia_id || filters.distrito_id),
+        has_edad: Boolean(filters.edadMin || filters.edadMax),
+        orden,
       });
 
-      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/search?${queryString}`);
-      if (!response.ok) {
-        posthog.capture("search_failed", { error_status: response.status });
-        throw new Error(`Error ${response.status}`);
+      try {
+        const res = await fetch(`${ENVIRONMENT.BACK}/api/padron/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cuerpo),
+        });
+
+        if (!res.ok) {
+          const detalle = await res.json().catch(() => null);
+
+          posthog.capture("search_failed", { error_status: res.status });
+          throw new Error(detalle?.error || `Error ${res.status}`);
+        }
+
+        const json: BusquedaPersonas = await res.json();
+
+        setData(json);
+        setPage(pagina);
+        setLastQueryAt(Date.now());
+        posthog.capture("search_results_received", { result_count: json.total, capped: json.totalAcotado });
+      } catch (err: any) {
+        posthog.captureException(err);
+        setData(null);
+        setError(err.message || "Error al buscar. Verifique el backend.");
+      } finally {
+        setLoading(false);
       }
-      const data = await response.json();
-      const resultsData = Array.isArray(data) ? data : data ? [data] : [];
-      setResults(resultsData);
-      setLastQueryAt(Date.now());
-      posthog.capture("search_results_received", {
-        result_count: resultsData.length,
-        search_type: searchType,
-      });
-    } catch (err) {
-      posthog.captureException(err);
-      console.error(err);
-      setError("Error al buscar. Verifique el backend.");
-    } finally {
-      setLoading(false);
-    }
+    },
+    [filters, orden, perPage, hayFiltro],
+  );
+
+  // Orden y tamano de pagina se resuelven en el backend, asi que cambiarlos
+  // exige repetir la consulta. Solo si ya hubo una busqueda.
+  const yaBuscado = data !== null;
+
+  useEffect(() => {
+    if (!yaBuscado) return;
+    buscar(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orden, perPage]);
+
+  const limpiarFiltros = () => {
+    setFilters({ ...VACIO });
+    setOrden("nombre_asc");
+    setData(null);
+    setPage(1);
+    setError("");
   };
 
   const handleGetPhoto = async (dni: string) => {
@@ -142,15 +214,20 @@ export default function PersonasPage() {
     posthog.capture("person_photo_requested");
     try {
       const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/photo-cached/${dni}`);
+
       if (!response.ok) {
         addToast({ title: "Error al obtener foto", color: "danger" });
         throw new Error("Error");
-
       }
-      const data = await response.json();
-      const photoBase64 = data.foto || data.image || (typeof data === "string" ? data : null);
+      const payload = await response.json();
+      const photoBase64 = payload.foto || payload.image || (typeof payload === "string" ? payload : null);
+
       if (photoBase64) {
-        setResults((prev) => prev.map((p) => (p.dni === dni ? { ...p, foto: photoBase64 } : p)));
+        setData((prev) =>
+          prev
+            ? { ...prev, resultados: prev.resultados.map((p) => (p.dni === dni ? { ...p, foto: photoBase64 } : p)) }
+            : prev,
+        );
         posthog.capture("person_photo_loaded");
       }
     } catch (err) {
@@ -159,10 +236,6 @@ export default function PersonasPage() {
     } finally {
       setPhotoLoading((prev) => ({ ...prev, [dni]: false }));
     }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSearch();
   };
 
   const handleCopyDni = async (dni: string) => {
@@ -174,83 +247,30 @@ export default function PersonasPage() {
     }
   };
 
-  const departamentos = useMemo(() => {
-    const set = new Set<string>();
-    results.forEach((p) => { const [dep] = ubigeoParts(p.ubigeo_desc); if (dep) set.add(dep); });
-    return Array.from(set).sort();
-  }, [results]);
-
-  const provincias = useMemo(() => {
-    const set = new Set<string>();
-    results.forEach((p) => {
-      const [dep, prov] = ubigeoParts(p.ubigeo_desc);
-      if (prov && (!departamento || dep === departamento)) set.add(prov);
-    });
-    return Array.from(set).sort();
-  }, [results, departamento]);
-
-  const distritos = useMemo(() => {
-    const set = new Set<string>();
-    results.forEach((p) => {
-      const [dep, prov, dist] = ubigeoParts(p.ubigeo_desc);
-      if (dist && (!departamento || dep === departamento) && (!provincia || prov === provincia)) set.add(dist);
-    });
-    return Array.from(set).sort();
-  }, [results, departamento, provincia]);
-
-  const filteredSorted = useMemo(() => {
-    const filtered = results.filter((p) => {
-      const [dep, prov, dist] = ubigeoParts(p.ubigeo_desc);
-      if (departamento && dep !== departamento) return false;
-      if (provincia && prov !== provincia) return false;
-      if (distrito && dist !== distrito) return false;
-
-      const age = computeAge(p.fecha_nac);
-      if (edadMin && (age === null || age < Number(edadMin))) return false;
-      if (edadMax && (age === null || age > Number(edadMax))) return false;
-
-      if (sexo !== "todos") {
-        if (!p.sexo) return false;
-        const s = p.sexo.toUpperCase().startsWith("M") ? "M" : "F";
-        if (s !== sexo) return false;
-      }
-      return true;
-    });
-
-    const sorted = [...filtered].sort((a, b) => {
-      if (sortBy === "nombre_asc") return `${a.nombres} ${a.paterno}`.localeCompare(`${b.nombres} ${b.paterno}`);
-      if (sortBy === "nombre_desc") return `${b.nombres} ${b.paterno}`.localeCompare(`${a.nombres} ${a.paterno}`);
-      const ageA = computeAge(a.fecha_nac) ?? -1;
-      const ageB = computeAge(b.fecha_nac) ?? -1;
-      return sortBy === "edad_desc" ? ageB - ageA : ageA - ageB;
-    });
-
-    return sorted;
-  }, [results, departamento, provincia, distrito, edadMin, edadMax, sexo, sortBy]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredSorted.length / perPage));
-  const safePage = Math.min(page, totalPages);
-  const pageResults = filteredSorted.slice((safePage - 1) * perPage, safePage * perPage);
-
-  const allPageSelected = pageResults.length > 0 && pageResults.every((p) => selected.has(p.dni));
-
   const toggleSelected = (dni: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
+
       if (next.has(dni)) next.delete(dni);
       else next.add(dni);
+
       return next;
     });
   };
 
-  const toggleSelectAllPage = () => {
+  const resultados: Person[] = data?.resultados ?? [];
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / (data.limite || perPage))) : 1;
+  const allPageSelected = resultados.length > 0 && resultados.every((p) => selected.has(p.dni));
+
+  const toggleSelectAllPage = () =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (allPageSelected) pageResults.forEach((p) => next.delete(p.dni));
-      else pageResults.forEach((p) => next.add(p.dni));
+
+      if (allPageSelected) resultados.forEach((p) => next.delete(p.dni));
+      else resultados.forEach((p) => next.add(p.dni));
+
       return next;
     });
-  };
 
   return (
     <section className="min-h-screen px-4 py-6 sm:px-8 sm:py-8">
@@ -260,18 +280,21 @@ export default function PersonasPage() {
             <p className="text-[11px] font-semibold tracking-widest text-default-500">MÓDULO</p>
             <h1 className="text-3xl font-bold">Personas</h1>
           </div>
-          {lastQueryAt && (
-            <p className="pt-1 text-xs text-default-500">Última consulta {relativeTime(lastQueryAt, now)}</p>
-          )}
+          {lastQueryAt && <p className="pt-1 text-xs text-default-500">Última consulta {relativeTime(lastQueryAt, now)}</p>}
         </div>
 
         <div className="rounded-lg border border-divider p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]" onKeyDown={handleKeyDown}>
-            <Input label="DNI" placeholder="61782030" value={filters.dni} onValueChange={(val) => setFilters((prev) => ({ ...prev, dni: val }))} variant="bordered" />
-            <Input label="Nombres" placeholder="Ingrese nombres" value={filters.nombres} onValueChange={(val) => setFilters((prev) => ({ ...prev, nombres: val }))} variant="bordered" />
-            <Input label="Apellido paterno" placeholder="Paterno" value={filters.paterno} onValueChange={(val) => setFilters((prev) => ({ ...prev, paterno: val }))} variant="bordered" />
-            <Input label="Apellido materno" placeholder="Materno" value={filters.materno} onValueChange={(val) => setFilters((prev) => ({ ...prev, materno: val }))} variant="bordered" />
-            <Button color="primary" isLoading={loading} onPress={handleSearch} className="w-full self-end px-8 lg:w-auto">
+          <div
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") buscar(1);
+            }}
+          >
+            <Input label="DNI" placeholder="09338256" value={filters.dni} variant="bordered" onValueChange={(v) => setFilter("dni", v)} />
+            <Input label="Nombres" placeholder="Empieza con…" value={filters.nombres} variant="bordered" onValueChange={(v) => setFilter("nombres", v)} />
+            <Input label="Apellido paterno" placeholder="Empieza con…" value={filters.paterno} variant="bordered" onValueChange={(v) => setFilter("paterno", v)} />
+            <Input label="Apellido materno" placeholder="Empieza con…" value={filters.materno} variant="bordered" onValueChange={(v) => setFilter("materno", v)} />
+            <Button className="w-full self-end px-8 lg:w-auto" color="primary" isDisabled={!hayFiltro} isLoading={loading} onPress={() => buscar(1)}>
               Buscar
             </Button>
           </div>
@@ -281,48 +304,61 @@ export default function PersonasPage() {
               className="flex items-center gap-1.5 text-sm text-default-400 transition-colors hover:text-foreground"
               onClick={() => setShowAdvanced((v) => !v)}
             >
-              <ChevronDownIcon size={12} className={clsx("transition-transform", showAdvanced && "rotate-180")} />
+              <ChevronDownIcon className={clsx("transition-transform", showAdvanced && "rotate-180")} size={12} />
               Filtros avanzados
               <span className="text-default-500">{activeAdvancedCount > 0 ? `${activeAdvancedCount} activos` : "ninguno activo"}</span>
             </button>
-            {activeAdvancedCount > 0 && (
-              <button className="text-xs text-default-500 hover:text-foreground" onClick={resetAdvancedFilters}>
-                Limpiar filtros
+            {(hayFiltro || data) && (
+              <button className="text-xs text-default-500 hover:text-foreground" onClick={limpiarFiltros}>
+                Limpiar todo
               </button>
             )}
           </div>
 
           {showAdvanced && (
             <div className="mt-4 grid grid-cols-1 gap-4 border-t border-divider pt-4 md:grid-cols-3">
-              <SelectField label="Departamento" value={departamento} options={departamentos} onChange={(v) => { setDepartamento(v); setProvincia(""); setDistrito(""); setPage(1); }} />
-              <SelectField label="Provincia" value={provincia} options={provincias} onChange={(v) => { setProvincia(v); setDistrito(""); setPage(1); }} />
-              <SelectField label="Distrito" value={distrito} options={distritos} onChange={(v) => { setDistrito(v); setPage(1); }} />
+              <SelectField
+                label="Departamento"
+                options={departamentos.map((d) => ({ value: d.id, label: d.nombre }))}
+                value={filters.departamento_id}
+                onChange={(v) => setFilters((prev) => ({ ...prev, departamento_id: v, provincia_id: "", distrito_id: "" }))}
+              />
+              <SelectField
+                disabled={!filters.departamento_id}
+                label="Provincia"
+                options={provincias.map((p) => ({ value: p.id, label: p.nombre }))}
+                value={filters.provincia_id}
+                onChange={(v) => setFilters((prev) => ({ ...prev, provincia_id: v, distrito_id: "" }))}
+              />
+              <SelectField
+                disabled={!filters.provincia_id}
+                label="Distrito"
+                options={distritos.map((d) => ({ value: d.id, label: d.nombre }))}
+                value={filters.distrito_id}
+                onChange={(v) => setFilter("distrito_id", v)}
+              />
 
               <div>
                 <p className="mb-1.5 text-xs text-default-500">Rango de edad</p>
                 <div className="flex items-center gap-2">
-                  <input type="number" min={0} placeholder="18" value={edadMin} onChange={(e) => { setEdadMin(e.target.value); setPage(1); }} className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-default-500" />
+                  <input
+                    className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-default-500"
+                    min={0}
+                    placeholder="18"
+                    type="number"
+                    value={filters.edadMin}
+                    onChange={(e) => setFilter("edadMin", e.target.value)}
+                  />
                   <span className="text-xs text-default-500">a</span>
-                  <input type="number" min={0} placeholder="65" value={edadMax} onChange={(e) => { setEdadMax(e.target.value); setPage(1); }} className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-default-500" />
+                  <input
+                    className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-default-500"
+                    min={0}
+                    placeholder="65"
+                    type="number"
+                    value={filters.edadMax}
+                    onChange={(e) => setFilter("edadMax", e.target.value)}
+                  />
                   <span className="whitespace-nowrap text-xs text-default-500">años</span>
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-xs text-default-500">Sexo</p>
-                <div className="flex w-fit rounded-md border border-default-300 p-0.5">
-                  {([["todos", "Todos"], ["M", "Masculino"], ["F", "Femenino"]] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      className={clsx(
-                        "rounded px-3 py-1.5 text-xs font-medium transition-colors",
-                        sexo === value ? "bg-foreground text-background" : "text-default-400 hover:text-foreground",
-                      )}
-                      onClick={() => { setSexo(value); setPage(1); }}
-                    >
-                      {label}
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -330,15 +366,25 @@ export default function PersonasPage() {
                 <p className="mb-1.5 text-xs text-default-500">Ordenar por</p>
                 <select
                   className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  value={orden}
+                  onChange={(e) => setOrden(e.target.value as OrdenPersonas)}
                 >
                   {SORT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-content1">
+                    <option key={opt.value} className="bg-content1" value={opt.value}>
                       {opt.label}
                     </option>
                   ))}
                 </select>
+                {ORDEN_LENTO.includes(orden) && (
+                  <p className="mt-1.5 text-[11px] text-warning">Ordenar por edad es más lento en filtros amplios.</p>
+                )}
+              </div>
+
+              <div className="md:col-span-3">
+                <p className="text-[11px] text-default-400">
+                  Nombres y apellidos buscan por <span className="text-default-600">inicio de palabra</span>, no por
+                  coincidencia parcial. El DNI es exacto (se completan los ceros a la izquierda).
+                </p>
               </div>
             </div>
           )}
@@ -346,12 +392,20 @@ export default function PersonasPage() {
 
         {error && <div className="rounded-lg border border-danger-200 bg-danger-50 p-4 text-center text-danger">{error}</div>}
 
-        {results.length > 0 && (
+        {data && data.total > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="flex flex-wrap items-center gap-4">
-              <span className="font-semibold">{filteredSorted.length} resultados</span>
+              <span className="font-semibold">
+                {data.total.toLocaleString("es-PE")}
+                {data.totalAcotado && "+"} resultados
+              </span>
+              {data.totalAcotado && (
+                <span className="rounded-full border border-default-300 bg-default-100 px-2 py-0.5 text-[11px] text-default-500">
+                  conteo acotado — afine los filtros
+                </span>
+              )}
               <label className="flex cursor-pointer items-center gap-2 text-default-400">
-                <input type="checkbox" className="h-3.5 w-3.5 accent-foreground" checked={allPageSelected} onChange={toggleSelectAllPage} />
+                <input checked={allPageSelected} className="h-3.5 w-3.5 accent-foreground" type="checkbox" onChange={toggleSelectAllPage} />
                 Seleccionar toda la página
               </label>
             </div>
@@ -360,10 +414,13 @@ export default function PersonasPage() {
               <select
                 className="rounded-md border border-default-300 bg-transparent px-2 py-1 text-foreground outline-none"
                 value={perPage}
-                onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}
+                onChange={(e) => {
+                  setPerPage(Number(e.target.value));
+                  setPage(1);
+                }}
               >
                 {PER_PAGE_OPTIONS.map((n) => (
-                  <option key={n} value={n} className="bg-content1">
+                  <option key={n} className="bg-content1" value={n}>
                     {n}
                   </option>
                 ))}
@@ -373,34 +430,45 @@ export default function PersonasPage() {
         )}
 
         <div className="flex flex-col gap-4">
-          {pageResults.map((person) => (
+          {resultados.map((person) => (
             <PersonCard
               key={person.dni}
-              person={person}
-              selected={selected.has(person.dni)}
-              onToggleSelected={toggleSelected}
               favorite={isFavorite(person.dni)}
-              onToggleFavorite={toggleFavorite}
+              person={person}
               photoLoading={photoLoading[person.dni]}
-              onGetPhoto={handleGetPhoto}
+              selected={selected.has(person.dni)}
               onCopyDni={handleCopyDni}
+              onGetPhoto={handleGetPhoto}
+              onToggleFavorite={toggleFavorite}
+              onToggleSelected={toggleSelected}
             />
           ))}
 
-          {results.length > 0 && filteredSorted.length === 0 && (
+          {data && data.total === 0 && !loading && (
             <div className="rounded-lg border border-divider p-8 text-center text-sm text-default-500">
-              Ningún resultado coincide con los filtros avanzados.
+              Ningún resultado para esos filtros.
             </div>
           )}
         </div>
 
-        {filteredSorted.length > perPage && (
+        {data && totalPages > 1 && (
           <div className="flex items-center justify-center gap-4 text-sm">
-            <button className="text-default-400 hover:text-foreground disabled:opacity-30" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+            <button
+              className="text-default-400 hover:text-foreground disabled:opacity-30"
+              disabled={page <= 1 || loading}
+              onClick={() => buscar(page - 1)}
+            >
               Anterior
             </button>
-            <span className="text-default-500">Página {safePage} de {totalPages}</span>
-            <button className="text-default-400 hover:text-foreground disabled:opacity-30" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+            <span className="tabular-nums text-default-500">
+              Página {page} de {totalPages}
+              {data.totalAcotado && "+"}
+            </span>
+            <button
+              className="text-default-400 hover:text-foreground disabled:opacity-30"
+              disabled={page >= totalPages || loading}
+              onClick={() => buscar(page + 1)}
+            >
               Siguiente
             </button>
           </div>
@@ -410,19 +478,34 @@ export default function PersonasPage() {
   );
 }
 
-function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  disabled?: boolean;
+}) {
   return (
     <div>
       <p className="mb-1.5 text-xs text-default-500">{label}</p>
       <select
-        className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none"
+        className="w-full rounded-md border border-default-300 bg-transparent px-3 py-2 text-sm text-foreground outline-none disabled:opacity-40"
+        disabled={disabled}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="" className="bg-content1">Todos</option>
+        <option className="bg-content1" value="">
+          Todos
+        </option>
         {options.map((opt) => (
-          <option key={opt} value={opt} className="bg-content1">
-            {opt}
+          <option key={opt.value} className="bg-content1" value={opt.value}>
+            {opt.label}
           </option>
         ))}
       </select>
