@@ -11,7 +11,7 @@ import posthog from "posthog-js";
 import { EmpresaFila, FichaRuc, ListadoEmpresas } from "@/types";
 import { BuildingIcon, SearchIcon } from "@/components/icons";
 import { CondicionChip, EstadoChip } from "@/components/empresa-chips";
-import { ENVIRONMENT } from "@/environment/environment";
+import { apiFetch } from "@/utils/api-client";
 
 const POR_PAGINA = 20;
 
@@ -43,7 +43,7 @@ export default function EmpresasPage() {
 
       if (q.trim()) params.set("q", q.trim());
 
-      const res = await fetch(`${ENVIRONMENT.BACK}/api/empresas?${params}`);
+      const res = await apiFetch(`/api/empresas?${params}`);
 
       if (!res.ok) throw new Error(`Error ${res.status}`);
       setListado(await res.json());
@@ -69,7 +69,7 @@ export default function EmpresasPage() {
     posthog.capture("ruc_searched");
 
     try {
-      const res = await fetch(`${ENVIRONMENT.BACK}/api/ruc/${digitos}`);
+      const res = await apiFetch(`/api/ruc/${digitos}`);
       const cuerpo = await res.json();
 
       if (!res.ok) throw new Error(cuerpo?.error || `Error ${res.status}`);

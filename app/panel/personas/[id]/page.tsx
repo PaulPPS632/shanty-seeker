@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import NextLink from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@heroui/button";
@@ -15,9 +15,10 @@ import { PersonPhoto } from "@/components/person-photo";
 import { PersonTelefonos } from "@/components/person-telefonos";
 import { PersonTrabajos } from "@/components/person-trabajos";
 import { SharePersonButton } from "@/components/share-person-button";
+import { ShareImageButton } from "@/components/share-image-button";
 import { useFavorites } from "@/utils/favorites-context";
 import { useRecentViews } from "@/utils/recent-views-context";
-import { ENVIRONMENT } from "@/environment/environment";
+import { apiFetch } from "@/utils/api-client";
 import { formatFecha, computeAge, ubigeoParts } from "@/utils/person";
 
 export default function PersonaDetallePage() {
@@ -38,6 +39,9 @@ export default function PersonaDetallePage() {
   const [empleosError, setEmpleosError] = useState("");
   const [nombresEmpresas, setNombresEmpresas] = useState<Record<string, string | null | undefined>>({});
 
+  // Contenedor que se exporta como imagen.
+  const fichaRef = useRef<HTMLDivElement>(null);
+
   const { isFavorite, toggleFavorite } = useFavorites();
   const { registerView } = useRecentViews();
 
@@ -49,7 +53,7 @@ export default function PersonaDetallePage() {
 
     // Endpoint exacto por DNI. /padron/search usa LIKE, asi que '1234567'
     // tambien matchearia '12345678' y el detalle podria mostrar a otra persona.
-    fetch(`${ENVIRONMENT.BACK}/api/padron/dni/${encodeURIComponent(dni)}`)
+    apiFetch(`/api/padron/dni/${encodeURIComponent(dni)}`)
       .then((res) => {
         if (!res.ok) throw new Error(`Error ${res.status}`);
 
@@ -82,7 +86,7 @@ export default function PersonaDetallePage() {
     setTelefonosLoading(true);
     setTelefonosError("");
     try {
-      const res = await fetch(`${ENVIRONMENT.BACK}/api/telefonos/dni/${encodeURIComponent(dni)}`);
+      const res = await apiFetch(`/api/telefonos/dni/${encodeURIComponent(dni)}`);
 
       if (!res.ok) throw new Error(`Error ${res.status}`);
       const data = await res.json();
@@ -101,7 +105,7 @@ export default function PersonaDetallePage() {
     setEmpleosLoading(true);
     setEmpleosError("");
     try {
-      const res = await fetch(`${ENVIRONMENT.BACK}/api/trabajo?dni=${encodeURIComponent(dni)}`);
+      const res = await apiFetch(`/api/trabajo?dni=${encodeURIComponent(dni)}`);
 
       if (!res.ok) throw new Error(`Error ${res.status}`);
       const data = await res.json();
@@ -139,7 +143,7 @@ export default function PersonaDetallePage() {
         if (!activo) return;
 
         try {
-          const res = await fetch(`${ENVIRONMENT.BACK}/api/ruc/${encodeURIComponent(ruc)}`);
+          const res = await apiFetch(`/api/ruc/${encodeURIComponent(ruc)}`);
           const cuerpo = await res.json().catch(() => null);
 
           if (!activo) return;
@@ -161,7 +165,7 @@ export default function PersonaDetallePage() {
     setPhotoLoading(true);
     posthog.capture("person_photo_requested");
     try {
-      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/photo-cached/${person.dni}`);
+      const response = await apiFetch(`/api/padron/photo-cached/${person.dni}`);
 
       if (!response.ok) {
         addToast({ title: "Error al obtener foto", color: "danger" });
@@ -229,6 +233,9 @@ export default function PersonaDetallePage() {
           Volver a Personas
         </NextLink>
 
+        {/* Lo que entra en la imagen compartida. Los controles de dentro
+            llevan data-export-ignore y se excluyen al capturar. */}
+        <div ref={fichaRef} className="flex flex-col gap-4">
         {/* ---------- Ficha de identidad ---------- */}
         <div className="rounded-lg border border-divider">
           <div className="flex flex-col gap-5 p-5 sm:flex-row sm:gap-6 sm:p-6">
@@ -251,11 +258,18 @@ export default function PersonaDetallePage() {
               <p className="mt-2.5 text-xs text-default-400">{ubigeoLine}</p>
             </div>
 
-            <div className="flex flex-row flex-wrap gap-2 border-t border-divider pt-4 sm:w-40 sm:flex-shrink-0 sm:flex-col sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+            <div
+              className="flex flex-row flex-wrap gap-2 border-t border-divider pt-4 sm:w-40 sm:flex-shrink-0 sm:flex-col sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0"
+              data-export-ignore
+            >
               <Button className="flex-1 sm:w-full" size="sm" variant="bordered" onPress={handleCopyDni}>
                 Copiar DNI
               </Button>
               <SharePersonButton dni={person.dni} nombre={`${person.nombres} ${person.paterno}`} />
+              <ShareImageButton
+                nombreArchivo={`${person.dni}-${person.nombres}-${person.paterno}`}
+                objetivo={fichaRef}
+              />
               <Button
                 className={favorite ? "flex-1 border-foreground sm:w-full" : "flex-1 sm:w-full"}
                 size="sm"
@@ -292,6 +306,18 @@ export default function PersonaDetallePage() {
             nombres={nombresEmpresas}
             onRetry={cargarEmpleos}
           />
+        </div>
+
+        {/* Solo sale en la imagen exportada, nunca en pantalla: los telefonos y
+            trabajos cambian, asi que una captura sin fecha es engañosa. */}
+        <p
+          hidden
+          className="text-center text-[10px] text-default-400"
+          data-export-only
+        >
+          Shanty Seeker · DNI {person.dni} · consultado el{" "}
+          {new Date().toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" })}
+        </p>
         </div>
       </div>
     </section>

@@ -11,6 +11,7 @@ import clsx from "clsx";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { createClient } from "@/utils/supabase/client";
 import { UsersIcon, BuildingIcon, PhoneIcon } from "@/components/icons";
+import { useCredits } from "@/utils/credits-context";
 import { useFavorites } from "@/utils/favorites-context";
 
 interface NavItem {
@@ -27,10 +28,12 @@ const navItems: NavItem[] = [
 
 export default function PanelSidebar({
   email,
+  esAdmin,
   open,
   onClose,
 }: {
   email: string;
+  esAdmin: boolean;
   open: boolean;
   onClose: () => void;
 }) {
@@ -38,6 +41,7 @@ export default function PanelSidebar({
   const router = useRouter();
   const supabase = createClient();
   const { favorites } = useFavorites();
+  const { saldo, cargando: creditosCargando } = useCredits();
 
   useEffect(() => {
     onClose();
@@ -100,9 +104,50 @@ export default function PanelSidebar({
               </NextLink>
             );
           })}
+          {/* Solo se pinta para admins. No es la proteccion: esa esta en el
+              servidor (la pagina redirige) y en Postgres (cada RPC comprueba
+              es_admin). Esto es solo para no ensenar un enlace que no funciona. */}
+          {esAdmin && (
+            <NextLink
+              className={clsx(
+                "mt-1 flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                pathname?.startsWith("/panel/admin")
+                  ? "bg-default-100 font-medium text-foreground"
+                  : "text-default-500 hover:text-foreground",
+              )}
+              href="/panel/admin"
+            >
+              <span className="text-[15px] leading-none">⚙</span>
+              Administración
+            </NextLink>
+          )}
         </nav>
 
-        <div className="mt-6 rounded-md border border-divider px-3 py-3">
+        <div
+          className={clsx(
+            "mt-6 rounded-md border px-3 py-3",
+            saldo !== null && saldo <= 10 ? "border-warning-500" : "border-divider",
+          )}
+        >
+          <p className="text-[10px] font-semibold tracking-widest text-default-500">
+            CRÉDITOS
+          </p>
+          <p
+            className={clsx(
+              "mt-1 text-2xl font-bold tabular-nums",
+              saldo !== null && saldo <= 10 ? "text-warning-500" : "text-foreground",
+            )}
+          >
+            {creditosCargando ? "···" : (saldo ?? "—")}
+          </p>
+          {saldo !== null && saldo <= 10 && (
+            <p className="mt-1 text-[11px] text-warning-500">
+              Te queda poco saldo.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-3 rounded-md border border-divider px-3 py-3">
           <p className="text-[10px] font-semibold tracking-widest text-default-500">
             FAVORITOS
           </p>

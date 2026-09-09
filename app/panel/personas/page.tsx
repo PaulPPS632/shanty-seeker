@@ -10,7 +10,7 @@ import posthog from "posthog-js";
 import { BusquedaPersonas, OrdenPersonas, Person, UbigeoItem } from "@/types";
 import { ChevronDownIcon } from "@/components/icons";
 import { useFavorites } from "@/utils/favorites-context";
-import { ENVIRONMENT } from "@/environment/environment";
+import { apiFetch } from "@/utils/api-client";
 import { PersonCard } from "@/components/person-card";
 
 const relativeTime = (ts: number, now: number) => {
@@ -83,7 +83,7 @@ export default function PersonasPage() {
 
   // ---------- catalogos de ubigeo (selects en cascada) ----------
   useEffect(() => {
-    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/departamentos`)
+    apiFetch(`/api/ubigeo/departamentos`)
       .then((r) => r.json())
       .then((d) => setDepartamentos(Array.isArray(d) ? d : []))
       .catch((err) => posthog.captureException(err));
@@ -95,7 +95,7 @@ export default function PersonasPage() {
 
       return;
     }
-    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/provincias?departamento_id=${filters.departamento_id}`)
+    apiFetch(`/api/ubigeo/provincias?departamento_id=${filters.departamento_id}`)
       .then((r) => r.json())
       .then((d) => setProvincias(Array.isArray(d) ? d : []))
       .catch((err) => posthog.captureException(err));
@@ -107,7 +107,7 @@ export default function PersonasPage() {
 
       return;
     }
-    fetch(`${ENVIRONMENT.BACK}/api/ubigeo/distritos?provincia_id=${filters.provincia_id}`)
+    apiFetch(`/api/ubigeo/distritos?provincia_id=${filters.provincia_id}`)
       .then((r) => r.json())
       .then((d) => setDistritos(Array.isArray(d) ? d : []))
       .catch((err) => posthog.captureException(err));
@@ -161,7 +161,7 @@ export default function PersonasPage() {
       });
 
       try {
-        const res = await fetch(`${ENVIRONMENT.BACK}/api/padron/search`, {
+        const res = await apiFetch(`/api/padron/search`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(cuerpo),
@@ -213,7 +213,7 @@ export default function PersonasPage() {
     setPhotoLoading((prev) => ({ ...prev, [dni]: true }));
     posthog.capture("person_photo_requested");
     try {
-      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/photo-cached/${dni}`);
+      const response = await apiFetch(`/api/padron/photo-cached/${dni}`);
 
       if (!response.ok) {
         addToast({ title: "Error al obtener foto", color: "danger" });

@@ -19,8 +19,20 @@ export default async function PanelLayout({
 
   if (!user) redirect("/");
 
+  // RLS deja leer la propia fila. Se resuelve aqui, en el servidor, para que el
+  // enlace al panel de admin no parpadee al cargar.
+  const { data: perfil } = await supabase
+    .from("usuario_roles")
+    .select("rol")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
   return (
-    <PanelShell email={user.email ?? ""} userId={user.id}>
+    <PanelShell
+      email={user.email ?? ""}
+      esAdmin={perfil?.rol === "ADMIN"}
+      userId={user.id}
+    >
       {children}
     </PanelShell>
   );

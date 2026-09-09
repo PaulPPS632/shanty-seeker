@@ -11,7 +11,7 @@ import { BusquedaTelefono, PersonaPorTelefono } from "@/types";
 import { PhoneIcon } from "@/components/icons";
 import { PersonCard } from "@/components/person-card";
 import { useFavorites } from "@/utils/favorites-context";
-import { ENVIRONMENT } from "@/environment/environment";
+import { apiFetch } from "@/utils/api-client";
 
 const POR_PAGINA = 20;
 
@@ -77,7 +77,7 @@ export default function TelefonosPage() {
           limite: String(POR_PAGINA),
           offset: String((pagina - 1) * POR_PAGINA),
         });
-        const res = await fetch(`${ENVIRONMENT.BACK}/api/telefonos/buscar?${params}`);
+        const res = await apiFetch(`/api/telefonos/buscar?${params}`);
 
         if (!res.ok) {
           const detalle = await res.json().catch(() => null);
@@ -125,7 +125,7 @@ export default function TelefonosPage() {
     setPhotoLoading((prev) => ({ ...prev, [dni]: true }));
     posthog.capture("person_photo_requested");
     try {
-      const response = await fetch(`${ENVIRONMENT.BACK}/api/padron/photo-cached/${dni}`);
+      const response = await apiFetch(`/api/padron/photo-cached/${dni}`);
 
       if (!response.ok) {
         addToast({ title: "Error al obtener foto", color: "danger" });

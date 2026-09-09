@@ -12,7 +12,7 @@ import { FichaRuc } from "@/types";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Field } from "@/components/person-field";
 import { CondicionChip, EstadoChip } from "@/components/empresa-chips";
-import { ENVIRONMENT } from "@/environment/environment";
+import { apiFetch } from "@/utils/api-client";
 
 export default function EmpresaDetallePage() {
   const params = useParams<{ ruc: string }>();
@@ -31,8 +31,8 @@ export default function EmpresaDetallePage() {
       setError("");
 
       try {
-        const url = `${ENVIRONMENT.BACK}/api/ruc/${encodeURIComponent(ruc)}${refrescar ? "?refrescar=1" : ""}`;
-        const res = await fetch(url);
+        const path = `/api/ruc/${encodeURIComponent(ruc)}${refrescar ? "?refrescar=1" : ""}`;
+        const res = await apiFetch(path);
         const cuerpo = await res.json();
 
         if (!res.ok) throw new Error(cuerpo?.error || `Error ${res.status}`);

@@ -55,3 +55,4 @@ export const ChevronDownIcon = pixelIcon("chevron-down-solid");
 export const ArrowLeftIcon = pixelIcon("arrow-left-solid");
 export const MenuIcon = pixelIcon("bars-solid");
 export const ShareIcon = pixelIcon("share-solid");
+export const ImageIcon = pixelIcon("image-solid");

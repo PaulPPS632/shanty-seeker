@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import { CreditsProvider } from "@/utils/credits-context";
 import { FavoritesProvider } from "@/utils/favorites-context";
 import { RecentViewsProvider } from "@/utils/recent-views-context";
 import PanelSidebar from "@/components/panel-sidebar";
@@ -11,20 +12,24 @@ import { MenuIcon } from "@/components/icons";
 export default function PanelShell({
   email,
   userId,
+  esAdmin,
   children,
 }: {
   email: string;
   userId: string;
+  esAdmin: boolean;
   children: ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <FavoritesProvider userId={userId}>
-      <RecentViewsProvider userId={userId}>
+    <CreditsProvider userId={userId}>
+      <FavoritesProvider userId={userId}>
+        <RecentViewsProvider userId={userId}>
         <div className="fixed inset-0 flex bg-background">
           <PanelSidebar
             email={email}
+            esAdmin={esAdmin}
             open={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
           />
@@ -42,7 +47,8 @@ export default function PanelShell({
             <main className="flex-1 overflow-y-auto">{children}</main>
           </div>
         </div>
-      </RecentViewsProvider>
-    </FavoritesProvider>
+        </RecentViewsProvider>
+      </FavoritesProvider>
+    </CreditsProvider>
   );
 }

@@ -73,7 +73,7 @@ export function PersonTelefonos({ telefonos, loading, error, onRetry }: PersonTe
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    className="font-mono text-sm font-semibold tabular-nums text-foreground transition-colors hover:text-primary"
+                    className="whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-foreground transition-colors hover:text-primary"
                     href={`tel:+51${t.telefono}`}
                   >
                     {formatNumero(t.telefono)}
